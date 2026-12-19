@@ -637,7 +637,9 @@ static int enc_ready(oapve_ctx_t *ctx)
     oapv_assert(ctx->core[0] == NULL);
 
     ret = oapve_param_update(ctx);
-    oapv_assert_g(ret == OAPV_OK, ERR);
+    if(ret != OAPV_OK) {
+        goto ERR;
+    }
 
     for(int i = 0; i < ctx->threads; i++) {
         ctx->core[i] = enc_core_alloc(ctx);
@@ -1313,7 +1315,9 @@ oapve_t oapve_create(oapve_cdesc_t *cdesc, int *err)
         oapv_assert_g(ret == OAPV_OK, ERR);
 
         ret = enc_ready(ctx);
-        oapv_assert_g(ret == OAPV_OK, ERR);
+        if(ret != OAPV_OK) {
+            goto ERR;
+        }
 
         /* set default value for ctx */
         ctx->magic = OAPVE_MAGIC_CODE;
