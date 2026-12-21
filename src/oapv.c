@@ -160,6 +160,15 @@ static void fi_to_finfo(oapv_fi_t *fi, int pbu_type, int group_id, oapv_frm_info
     oapv_mset(finfo->q_matrix, 16, sizeof(finfo->q_matrix));
 }
 
+static int fi_equal(const oapv_fi_t *a, const oapv_fi_t *b)
+{
+    return a->profile_idc == b->profile_idc && a->level_idc == b->level_idc &&
+           a->band_idc == b->band_idc && a->frame_width == b->frame_width &&
+           a->frame_height == b->frame_height && a->chroma_format_idc == b->chroma_format_idc &&
+           a->bit_depth == b->bit_depth && a->capture_time_distance == b->capture_time_distance &&
+           a->use_companding == b->use_companding;
+}
+
 static void fh_to_finfo(oapv_fh_t *fh, int pbu_type, int group_id, oapv_frm_info_t *finfo)
 {
     fi_to_finfo(&fh->fi, pbu_type, group_id, finfo);
@@ -2534,6 +2543,8 @@ int oapvd_info(void *au, int au_size, oapv_au_info_t *aui)
     u32 signature;
     u32 cur_read_size = 0;
     oapv_bs_t bs;
+    oapv_aui_t ai;
+    int has_au_info = 0;
 
     DUMP_SET(0);
 
@@ -2566,17 +2577,10 @@ int oapvd_info(void *au, int au_size, oapv_au_info_t *aui)
         ret = oapvd_vlc_pbu_header(&bs, &pbuh); // read pbu_header() (4 byte)
         oapv_assert_rv(OAPV_SUCCEEDED(ret), OAPV_ERR_MALFORMED_BITSTREAM);
         if(pbuh.pbu_type == OAPV_PBU_TYPE_AU_INFO) {
-            // parse access_unit_info in PBU
-            oapv_aui_t ai;
-
+            oapv_assert_rv(!has_au_info && frm_count == 0, OAPV_ERR_MALFORMED_BITSTREAM);
             ret = oapvd_vlc_au_info(&bs, &ai);
             oapv_assert_rv(OAPV_SUCCEEDED(ret), ret);
-
-            aui->num_frms = ai.num_frames;
-            for(int i = 0; i < ai.num_frames; i++) {
-                fi_to_finfo(&ai.frame_info[i], ai.pbu_type[i], ai.group_id[i], &aui->frm_info[i]);
-            }
-            return OAPV_OK; // founded access_unit_info, no need to read more PBUs
+            has_au_info = 1;
         }
         if(OAPV_PBU_TYPE_IS_FRAME(pbuh.pbu_type)) {
             // parse frame_header in PBU to report the tile information, the
@@ -2588,12 +2592,24 @@ int oapvd_info(void *au, int au_size, oapv_au_info_t *aui)
             ret = oapvd_vlc_frame_header(&bs, &fh, NULL, 0);
             oapv_assert_rv(OAPV_SUCCEEDED(ret), ret);
 
+            // Treat AU information as authoritative only after every field it
+            // supplies has been confirmed by the corresponding frame PBU.
+            if(has_au_info) {
+                oapv_assert_rv(frm_count < ai.num_frames &&
+                               pbuh.pbu_type == ai.pbu_type[frm_count] &&
+                               pbuh.group_id == ai.group_id[frm_count] &&
+                               fi_equal(&ai.frame_info[frm_count], &fh.fi),
+                               OAPV_ERR_MALFORMED_BITSTREAM);
+            }
             fh_to_finfo(&fh, pbuh.pbu_type, pbuh.group_id, &aui->frm_info[frm_count]);
             frm_count++;
         }
         aui->num_frms = frm_count;
         cur_read_size += pbu_size + 4; /* 4byte is for pbu_size syntax itself */
     } while(cur_read_size < au_size);
+    if(has_au_info) {
+        oapv_assert_rv(ai.num_frames == frm_count, OAPV_ERR_MALFORMED_BITSTREAM);
+    }
     DUMP_SET(1);
     return OAPV_OK;
 }
