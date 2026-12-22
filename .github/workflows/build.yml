@@ -159,7 +159,7 @@ jobs:
       - name: Install s390x toolchain and emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-s390x-linux-gnu g++-s390x-linux-gnu binutils-s390x-linux-gnu libc6-s390x-cross qemu-user qemu-user-static
+          sudo apt-get install -y gcc-s390x-linux-gnu g++-s390x-linux-gnu binutils-s390x-linux-gnu libc6-s390x-cross qemu-user
 
       - name: Build (crosscompile) PC Linux s390x for tests
         run: |
@@ -185,7 +185,7 @@ jobs:
       - name: Install ARM toolchain and emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-arm64-cross qemu-user qemu-user-static
+          sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu libc6-arm64-cross qemu-user
 
       - name: Build (crosscompile) PC Linux ARM64 for tests
         run: |
