@@ -738,7 +738,9 @@ static int enc_tile_comp(oapv_bs_t *bs, oapve_tile_t *tile, oapve_ctx_t *ctx, oa
         oapv_bsw_write1(bs, 0);
     }
 
-    int enc_bytes = (u8*)oapv_bsw_sink(bs) - bs_cur;
+    u8 *bs_end = oapv_bsw_sink(bs);
+    oapv_assert_rv(bs_end != NULL, OAPV_ERR_OUT_OF_BS_BUF);
+    int enc_bytes = (int)(bs_end - bs_cur);
     oapv_assert(enc_bytes > 0);
 
     oapv_bsw_deinit(bs);
@@ -829,10 +831,14 @@ static int enc_tile(oapve_ctx_t *ctx, oapve_core_t *core, oapve_tile_t *tile)
             }
         }
 
-        tile->th.tile_data_size[c] = enc_tile_comp(&bs, tile, ctx, core, c, org_s, org, rec_s, rec);
+        int ret = enc_tile_comp(&bs, tile, ctx, core, c, org_s, org, rec_s, rec);
+        oapv_assert_rv(OAPV_SUCCEEDED(ret), ret);
+        tile->th.tile_data_size[c] = ret;
     }
 
-    u32 remained_bs_size = (int)((u8*)oapv_bsw_sink(&bs) - bs.beg);
+    u8 *bs_end = oapv_bsw_sink(&bs);
+    oapv_assert_rv(bs_end != NULL, OAPV_ERR_OUT_OF_BS_BUF);
+    u32 remained_bs_size = (u32)(bs_end - bs.beg);
     if(remained_bs_size > tile->bs_buf_max) {
         return OAPV_ERR_OUT_OF_BS_BUF;
     }

@@ -44,7 +44,10 @@ static int bsw_flush(oapv_bs_t *bs, int bytes)
     if(bytes == 0)
         bytes = BSW_GET_SINK_BYTE(bs);
 
-    oapv_assert_rv(bs->cur + bytes <= bs->end, -1);
+    if(bs->cur + bytes > bs->end) {
+        bs->is_eob = 1;
+        return -1;
+    }
 
     while(bytes--) {
         *bs->cur++ = (bs->code >> 56) & 0xFF;
@@ -64,6 +67,7 @@ void oapv_bsw_init(oapv_bs_t *bs, u8 *buf, int size, oapv_bs_fn_flush_t fn_flush
     bs->end = buf + size;
     bs->code = 0;
     bs->leftbits = 64;
+    bs->is_eob = 0;
     bs->fn_flush = (fn_flush == NULL ? bsw_flush : fn_flush);
 }
 
@@ -74,7 +78,7 @@ void oapv_bsw_deinit(oapv_bs_t *bs)
 
 void *oapv_bsw_sink(oapv_bs_t *bs)
 {
-    oapv_assert_rv(bs->cur + BSW_GET_SINK_BYTE(bs) < bs->end, NULL);
+    oapv_assert_rv(!bs->is_eob && bs->cur + BSW_GET_SINK_BYTE(bs) < bs->end, NULL);
     bs->fn_flush(bs, 0);
     bs->code = 0;
     bs->leftbits = 64;
@@ -100,25 +104,26 @@ int oapv_bsw_write_direct(oapv_bs_t *bs, void *addr, u32 val, int len)
 
 int oapv_bsw_write1(oapv_bs_t *bs, int val)
 {
+    int ret = 0;
+
     oapv_assert(bs);
 
     bs->leftbits--;
     bs->code |= ((u64)(val & 0x1) << bs->leftbits);
 
     if(bs->leftbits == 0) {
-        oapv_assert_rv(bs->cur < bs->end, -1);
-        bs->fn_flush(bs, 0);
+        ret = bs->fn_flush(bs, 0);
 
         bs->code = 0;
         bs->leftbits = 64;
     }
 
-    return 0;
+    return ret;
 }
 
 int oapv_bsw_write(oapv_bs_t *bs, u32 val, int len)
 {
-    int leftbits;
+    int leftbits, ret = 0;
     u64 code_t;
 
     oapv_assert(bs);
@@ -131,11 +136,11 @@ int oapv_bsw_write(oapv_bs_t *bs, u32 val, int len)
         bs->leftbits -= len;
     }
     else {
-        bs->fn_flush(bs, 8);
+        ret = bs->fn_flush(bs, 8);
         bs->code = code_t << leftbits;
         bs->leftbits = 64 - (len - leftbits);
     }
-    return 0;
+    return ret;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
