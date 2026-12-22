@@ -57,6 +57,9 @@ The APV codec standard has the following features:
   - mingw-w64
   - mingw-w64-tools
 
+  For the Rust library
+  - Rust toolchain with Cargo (download from [https://rustup.rs/](https://rustup.rs/))
+
 - Build Instructions PC (Linux)
   ```
   cmake -DCMAKE_BUILD_TYPE=Release -S . -B build
@@ -91,6 +94,19 @@ The APV codec standard has the following features:
   ```
   cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=ios_arm64_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
   cmake --build build
+  ```
+
+- Build Instructions Rust library
+
+  The library can be built from the Rust sources in `rsrc/` instead of the C sources in `csrc/`. It keeps the C API of `inc/oapv.h`, so the applications work unchanged with it.
+  ```
+  cmake -DCMAKE_BUILD_TYPE=Release -DOAPV_BUILD_RUST_LIB=ON -S . -B build-rust
+  cmake --build build-rust
+  ```
+  For cross-compiling, also set the Rust target triple. The Rust standard library for that target must be installed (for example, `rustup target add aarch64-unknown-linux-gnu`).
+  ```
+  cmake -S . -B build-rust-arm -DCMAKE_TOOLCHAIN_FILE=arm64_toolchain.cmake -DCMAKE_BUILD_TYPE=Release -DOAPV_BUILD_RUST_LIB=ON -DOAPV_RUST_TARGET=aarch64-unknown-linux-gnu
+  cmake --build build-rust-arm
   ```
 
 - Output Location

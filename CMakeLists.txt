@@ -72,6 +72,8 @@ option(ENABLE_COVERAGE "Enable code coverage measurement" OFF)
 
 option(OAPV_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 
+option(OAPV_BUILD_RUST_LIB "Build the oapv libraries from the Rust sources in rsrc/ instead of csrc/" OFF)
+
 if(OAPV_BUILD_APPS AND OAPV_APP_STATIC_BUILD AND NOT OAPV_BUILD_STATIC_LIB)
   message(FATAL_ERROR "Cannot build static apps without static lib.")
 endif()
@@ -175,7 +177,11 @@ cmake_policy(SET CMP0048 NEW)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Sub-directories where more CMakeLists.txt exist
-add_subdirectory(src)
+if(OAPV_BUILD_RUST_LIB)
+  add_subdirectory(rsrc)
+else()
+  add_subdirectory(csrc)
+endif()
 
 if(OAPV_BUILD_APPS)
   add_subdirectory(app)

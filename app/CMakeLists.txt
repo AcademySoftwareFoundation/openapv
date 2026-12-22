@@ -10,8 +10,8 @@ file(GLOB INC_DEC "*.h")
 
 add_executable(${EXE_ENC} ${SRC_ENC} ${INC_ENC})
 add_executable(${EXE_DEC} ${SRC_DEC} ${INC_DEC})
-include_directories(${EXE_ENC} PUBLIC . .. ../inc ../src ${BASE_SRC_PATH})
-include_directories(${EXE_DEC} PUBLIC . .. ../inc ../src ${BASE_SRC_PATH})
+include_directories(${EXE_ENC} PUBLIC . .. ../inc ../csrc ${BASE_SRC_PATH})
+include_directories(${EXE_DEC} PUBLIC . .. ../inc ../csrc ${BASE_SRC_PATH})
 
 if(OAPV_APP_STATIC_BUILD)
 target_link_libraries(${EXE_ENC} oapv)
