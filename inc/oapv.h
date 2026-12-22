@@ -1110,6 +1110,8 @@ OAPV_EXPORT int oapvd_config(oapvd_t did, int cfg, void *buf, int *size);
  *     frames than the AU
  *   - OAPV_ERR_UNSUPPORTED: the frame hash is enabled, but it is not
  *     supported for PLANAR2 image buffers
+ * NOTE: If 'ofrms' has more frame entries than the AU, only the decoded
+ *       frames are written. The remaining entries are left untouched.
  * NOTE: In the raw bitstream format, each AU is preceded by a 4-byte size;
  *       pass the AU after it. Use oapvd_info() to find the number of frames
  *       and the format of each before allocating the image buffers.
@@ -1213,6 +1215,8 @@ OAPV_EXPORT int oapvd_decode_tiles(oapvd_t did, oapv_bitb_t *bitb, int num_tiles
  *   - aui    : receives the number of frames and the size, color space and
  *              coding parameters of each frame
  * Returns OAPV_OK on success, or a negative OAPV_ERR_* code on failure.
+ *   - OAPV_ERR_MALFORMED_BITSTREAM: also returned when an AU-info PBU does
+ *     not match the frame PBUs
  * NOTE: Use it to allocate the output image buffers for oapvd_decode().
  */
 OAPV_EXPORT int oapvd_info(void *au, int au_size, oapv_au_info_t *aui);

@@ -47,7 +47,7 @@ struct oapv_bs {
     u8                *end;      // address of bitstream end
     u8                *beg;      // address of bitstream begin
     u32                size;     // size of input bitstream in byte
-    int                is_eob;   // set when read encounters unexpected end-of-bitstream
+    int                is_eob;   // set when read or write reaches the buffer end unexpectedly
     oapv_bs_fn_flush_t fn_flush; // function pointer for flush operation
     int                ndata[4]; // arbitrary data, if needs
     void              *pdata[4]; // arbitrary address, if needs
