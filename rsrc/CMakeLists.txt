@@ -57,7 +57,7 @@ add_custom_command(
           ${CARGO_LINKER_ENV}
           ${CARGO_EXECUTABLE} build --lib ${CARGO_PROFILE_ARG} ${CARGO_TARGET_ARG}
           --manifest-path ${PROJECT_SOURCE_DIR}/Cargo.toml
-  DEPENDS ${LIB_RUST_SRC} ${PROJECT_SOURCE_DIR}/Cargo.toml
+  DEPENDS ${LIB_RUST_SRC} ${LIB_INC} ${PROJECT_SOURCE_DIR}/Cargo.toml
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
   COMMENT "Building the Rust oapv library"
   USES_TERMINAL

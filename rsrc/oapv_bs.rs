@@ -64,6 +64,7 @@ unsafe fn bsw_flush(bs: *mut oapv_bs_t, bytes: c_int) -> c_int {
     let room = bsw_room(bs);
     let bytes = bytes.max(0) as usize;
     if bytes > room.len() {
+        (*bs).is_eob = 1;
         return -1;
     }
 
@@ -87,6 +88,7 @@ pub(crate) unsafe fn bsw_init(bs: *mut oapv_bs_t, buf: *mut u8, size: c_int, fn_
     (*bs).end = buf.add(size as usize);
     (*bs).code = 0;
     (*bs).leftbits = 64;
+    (*bs).is_eob = 0;
     (*bs).fn_flush = fn_flush.or(Some(bsw_flush));
 }
 
@@ -101,7 +103,7 @@ pub(crate) unsafe fn bsw_deinit(bs: *mut oapv_bs_t) {
 
 #[inline]
 pub(crate) unsafe fn bsw_sink(bs: *mut oapv_bs_t) -> *mut core::ffi::c_void {
-    if bsw_get_sink_byte(bs) as usize >= bsw_room(bs).len() {
+    if (*bs).is_eob != 0 || (*bs).cur > (*bs).end || bsw_get_sink_byte(bs) as usize > bsw_room(bs).len() {
         return core::ptr::null_mut();
     }
     if let Some(f) = (*bs).fn_flush {
@@ -140,19 +142,17 @@ pub(crate) unsafe fn bsw_write1(bs: *mut oapv_bs_t, val: c_int) -> c_int {
     (*bs).leftbits -= 1;
     (*bs).code |= ((val & 0x1) as u64) << (*bs).leftbits;
 
+    let mut ret = 0;
     if (*bs).leftbits == 0 {
-        if bsw_room(bs).is_empty() {
-            return -1;
-        }
         if let Some(f) = (*bs).fn_flush {
-            f(bs, 0);
+            ret = f(bs, 0);
         }
 
         (*bs).code = 0;
         (*bs).leftbits = 64;
     }
 
-    0
+    ret
 }
 
 
@@ -162,16 +162,17 @@ pub(crate) unsafe fn bsw_write(bs: *mut oapv_bs_t, val: u32, len: c_int) -> c_in
     let code_t = (val as u64).wrapping_shl((64 - len) as u32);
     (*bs).code |= code_t.wrapping_shr((64 - leftbits) as u32);
 
+    let mut ret = 0;
     if len < leftbits {
         (*bs).leftbits -= len;
     } else {
         if let Some(f) = (*bs).fn_flush {
-            f(bs, 8);
+            ret = f(bs, 8);
         }
         (*bs).code = code_t.wrapping_shl(leftbits as u32);
         (*bs).leftbits = 64 - (len - leftbits);
     }
-    0
+    ret
 }
 
 

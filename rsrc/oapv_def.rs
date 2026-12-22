@@ -148,7 +148,7 @@ pub struct oapv_pbuh_t {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct oapv_fi_t {
     pub profile_idc: c_int,
     pub level_idc: c_int,

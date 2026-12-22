@@ -104,10 +104,7 @@ mod neon {
 /*****************************************************************************
  * public constants of inc/oapv.h
  *****************************************************************************/
-pub const OAPV_VER_APISET: u32 = 1;
-pub const OAPV_VER_MAJOR: u32 = 1;
-pub const OAPV_VER_MINOR: u32 = 3;
-pub const OAPV_VER_PATCH: u32 = 0;
+include!(concat!(env!("OUT_DIR"), "/oapv_version.rs"));
 pub const OAPV_VER_NUM: u32 = ((OAPV_VER_APISET & 0xFF) << 24)
     | ((OAPV_VER_MAJOR & 0xFF) << 16)
     | ((OAPV_VER_MINOR & 0xFF) << 8)
@@ -618,8 +615,6 @@ pub struct oapv_tile_req_t {
 /*****************************************************************************
  * version
  *****************************************************************************/
-static OAPV_VERSION_STRING: &[u8] = b"1.1.3.0\0";
-
 #[no_mangle]
 pub unsafe extern "C" fn oapv_version(ver_num: *mut c_uint) -> *const c_char {
     if !ver_num.is_null() {

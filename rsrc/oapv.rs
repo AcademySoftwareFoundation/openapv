@@ -725,7 +725,11 @@ unsafe fn enc_tile_comp(
     while !bsw_is_align8(bs) {
         bsw_write1(bs, 0);
     }
-    let enc_bytes = (bsw_sink(bs) as usize).wrapping_sub(bs_cur as usize) as c_int;
+    let bs_end = bsw_sink(bs) as *mut u8;
+    if bs_end.is_null() {
+        return OAPV_ERR_OUT_OF_BS_BUF;
+    }
+    let enc_bytes = bs_end.offset_from(bs_cur) as c_int;
     bsw_deinit(bs);
     enc_bytes
 }
@@ -807,11 +811,18 @@ unsafe fn enc_tile(ctx: *mut oapve_ctx_t, core_p: *mut oapve_core_t, tile: *mut 
                 rec_s = 0;
             }
         }
-        (*tile).th.tile_data_size[c] =
-            enc_tile_comp(&mut bs, tile, ctx, core_p, c, org_s, org as *mut c_void, rec_s, rec as *mut c_void) as u32;
+        let ret = enc_tile_comp(&mut bs, tile, ctx, core_p, c, org_s, org as *mut c_void, rec_s, rec as *mut c_void);
+        if OAPV_FAILED(ret) {
+            return ret;
+        }
+        (*tile).th.tile_data_size[c] = ret as u32;
     }
 
-    let remained_bs_size = (bsw_sink(&mut bs) as usize).wrapping_sub(bs.beg as usize) as c_int as u32;
+    let bs_end = bsw_sink(&mut bs) as *mut u8;
+    if bs_end.is_null() {
+        return OAPV_ERR_OUT_OF_BS_BUF;
+    }
+    let remained_bs_size = bs_end.offset_from(bs.beg) as u32;
     if remained_bs_size > (*tile).bs_buf_max {
         return OAPV_ERR_OUT_OF_BS_BUF;
     }
@@ -2471,6 +2482,8 @@ pub unsafe extern "C" fn oapvd_info(au: *mut c_void, au_size: c_int, aui: *mut o
             }
             let mut cur_read_size: u32 = 4;
             let mut frm_count = 0usize;
+            let mut ai = oapv_aui_t::default();
+            let mut has_au_info = false;
             loop {
                 let mut pbu_size: u32 = 0;
                 let mut remain = (au_size as u32).wrapping_sub(cur_read_size);
@@ -2493,16 +2506,14 @@ pub unsafe extern "C" fn oapvd_info(au: *mut c_void, au_size: c_int, aui: *mut o
                     return OAPV_ERR_MALFORMED_BITSTREAM;
                 }
                 if pbuh.pbu_type == OAPV_PBU_TYPE_AU_INFO {
-                    let mut ai = oapv_aui_t::default();
+                    if has_au_info || frm_count != 0 {
+                        return OAPV_ERR_MALFORMED_BITSTREAM;
+                    }
                     let ret = oapvd_vlc_au_info(&mut bs, &mut ai);
                     if OAPV_FAILED(ret) {
                         return ret;
                     }
-                    (*aui).num_frms = ai.num_frames;
-                    for i in 0..ai.num_frames.clamp(0, OAPV_MAX_NUM_FRAMES as c_int) as usize {
-                        fi_to_finfo(&ai.frame_info[i], ai.pbu_type[i], ai.group_id[i], &mut (*aui).frm_info[i]);
-                    }
-                    return OAPV_OK;
+                    has_au_info = true;
                 }
                 if OAPV_PBU_TYPE_IS_FRAME(pbuh.pbu_type) {
                     if frm_count >= OAPV_MAX_NUM_FRAMES {
@@ -2513,6 +2524,15 @@ pub unsafe extern "C" fn oapvd_info(au: *mut c_void, au_size: c_int, aui: *mut o
                     if OAPV_FAILED(ret) {
                         return ret;
                     }
+                    // AU information is trusted only after the frame PBUs confirm every field of it
+                    if has_au_info
+                        && !(frm_count < ai.num_frames.max(0) as usize
+                            && pbuh.pbu_type == ai.pbu_type[frm_count]
+                            && pbuh.group_id == ai.group_id[frm_count]
+                            && ai.frame_info[frm_count] == fh.fi)
+                    {
+                        return OAPV_ERR_MALFORMED_BITSTREAM;
+                    }
                     fh_to_finfo(&fh, pbuh.pbu_type, pbuh.group_id, &mut (*aui).frm_info[frm_count]);
                     frm_count += 1;
                 }
@@ -2521,6 +2541,9 @@ pub unsafe extern "C" fn oapvd_info(au: *mut c_void, au_size: c_int, aui: *mut o
                 if cur_read_size >= au_size as u32 {
                     break;
                 }
+            }
+            if has_au_info && ai.num_frames != frm_count as c_int {
+                return OAPV_ERR_MALFORMED_BITSTREAM;
             }
             OAPV_OK
         },
