@@ -78,7 +78,7 @@ void oapv_bsw_deinit(oapv_bs_t *bs)
 
 void *oapv_bsw_sink(oapv_bs_t *bs)
 {
-    oapv_assert_rv(!bs->is_eob && bs->cur + BSW_GET_SINK_BYTE(bs) < bs->end, NULL);
+    oapv_assert_rv(!bs->is_eob && bs->cur + BSW_GET_SINK_BYTE(bs) <= bs->end, NULL);
     bs->fn_flush(bs, 0);
     bs->code = 0;
     bs->leftbits = 64;
