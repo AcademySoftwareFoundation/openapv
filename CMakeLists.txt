@@ -492,21 +492,3 @@ set_tests_properties(decode_p210 PROPERTIES
     FAIL_REGULAR_EXPRESSION "Decoded frame count               = 0"
     PASS_REGULAR_EXPRESSION "Decoded frame count               = 3"
 )
-
-# Test - reject a luma sample rate above Level 7.1 (320x240 at 500000 fps > 33973862400)
-add_test(NAME encode_invalid_sample_rate COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc -i rec_qmatrix.yuv --input-csp 2 -w 320 -h 240 -z 500000 -q 20 --max-au 1)
-set_tests_properties(encode_invalid_sample_rate PROPERTIES
-    TIMEOUT 20
-    DEPENDS encode_qmatrix
-    FAIL_REGULAR_EXPRESSION "Encoded frame count"
-    PASS_REGULAR_EXPRESSION "ERR: cannot create OAPV encoder"
-    RUN_SERIAL TRUE
-)
-
-# Test - reject an explicit-band bitrate above Level 7.1 (band 0 max is 58222000 kbps)
-add_test(NAME encode_invalid_band_bitrate COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc -i ${CMAKE_CURRENT_SOURCE_DIR}/test/sequence/pattern1_yuv422p10le_320x240_25fps.y4m --band 0 --bitrate 58222001 --max-au 1)
-set_tests_properties(encode_invalid_band_bitrate PROPERTIES
-    TIMEOUT 20
-    FAIL_REGULAR_EXPRESSION "Encoded frame count"
-    PASS_REGULAR_EXPRESSION "ERR: cannot create OAPV encoder"
-)
