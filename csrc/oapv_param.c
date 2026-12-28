@@ -453,6 +453,17 @@ static u64 max_luma_sample_rate[MAX_LEVEL_NUM] = {
     16986931200, 33973862400
 };
 
+// exact check of a * b <= c * d without 64-bit overflow or floating-point rounding
+static int is_rate_le(u64 a, u32 b, u64 c, u32 d)
+{
+    u64 lhs_lo = (a & 0xFFFFFFFFULL) * b;
+    u64 lhs_hi = (a >> 32) * b + (lhs_lo >> 32);
+    u64 rhs_lo = (c & 0xFFFFFFFFULL) * d;
+    u64 rhs_hi = (c >> 32) * d + (rhs_lo >> 32);
+    return (lhs_hi < rhs_hi) ||
+           (lhs_hi == rhs_hi && (lhs_lo & 0xFFFFFFFFULL) <= (rhs_lo & 0xFFFFFFFFULL));
+}
+
 static int enc_update_param_level_band(oapve_param_t* param)
 {
     int w = oapv_div_round_up(param->w, OAPV_MB_W) * OAPV_MB_W;
@@ -465,14 +476,20 @@ static int enc_update_param_level_band(oapve_param_t* param)
     // band_idc indexes the rate table below; allow AUTO or a valid band
     oapv_assert_rv(param->band_idc == OAPVE_PARAM_BAND_IDC_AUTO ||
                    (param->band_idc >= 0 && param->band_idc < MAX_BAND_NUM), OAPV_ERR_INVALID_BAND);
-    // otherwise fps is optional; guard the divisor when it is left unset
-    double fps = (param->fps_den > 0) ? (double)param->fps_num / param->fps_den : 0.0;
-    u64 luma_sample_rate = (u64)((double)w * h * fps); // u64: product can exceed INT_MAX
+    // when fps is provided, find the lowest level allowing w * h * (fps_num / fps_den)
     int min_level_idx = 0;
-    for (int i = 0 ; i < MAX_LEVEL_NUM ; i++) {
-        if (luma_sample_rate <= max_luma_sample_rate[i]) {
-            min_level_idx = i;
-            break;
+    if(param->fps_num > 0 && param->fps_den > 0) {
+        u64 wh = (u64)w * h;
+        min_level_idx = -1;
+        for(int i = 0; i < MAX_LEVEL_NUM; i++) {
+            if(is_rate_le(wh, (u32)param->fps_num, max_luma_sample_rate[i], (u32)param->fps_den)) {
+                min_level_idx = i;
+                break;
+            }
+        }
+        // no level allows this luma sample rate
+        if(min_level_idx < 0) {
+            return OAPV_ERR_INVALID_LEVEL;
         }
     }
 
@@ -498,11 +515,17 @@ static int enc_update_param_level_band(oapve_param_t* param)
             }
         }
         else {
+            int is_found = 0;
             for (int i = min_level_idx; i < MAX_LEVEL_NUM; i++) {
                 if (param->bitrate <= max_coded_data_rate[i][param->band_idc]) {
                     min_level_idx = i;
+                    is_found = 1;
                     break;
                 }
+            }
+            // no level allows this bitrate in the given band
+            if(!is_found) {
+                return OAPV_ERR_INVALID_LEVEL;
             }
         }
     }
@@ -598,7 +621,9 @@ int oapve_param_update(oapve_ctx_t* ctx)
                    OAPV_ERR_INVALID_ARGUMENT);
     for (int i = 0; i < ctx->cdesc.max_num_frms; i++) {
         ret = enc_update_param_tile(ctx, &ctx->cdesc.param[i]);
-        oapv_assert_rv(ret == OAPV_OK, ret);
+        if(ret != OAPV_OK) {
+            return ret;
+        }
         int num_tiles = oapv_div_round_up(ctx->w, ctx->cdesc.param[i].tile_w) * oapv_div_round_up(ctx->h, ctx->cdesc.param[i].tile_h);
         min_num_tiles = oapv_min(min_num_tiles, num_tiles);
 
@@ -608,10 +633,14 @@ int oapve_param_update(oapve_ctx_t* ctx)
         }
 
         ret = enc_update_param_level_band(&ctx->cdesc.param[i]);
-        oapv_assert_rv(ret == OAPV_OK, ret);
+        if(ret != OAPV_OK) {
+            return ret;
+        }
 
         ret = enc_update_param_bitrate(&ctx->cdesc.param[i]);
-        oapv_assert_rv(ret == OAPV_OK, ret);
+        if(ret != OAPV_OK) {
+            return ret;
+        }
     }
 
     if (ctx->cdesc.threads == OAPV_CDESC_THREADS_AUTO) {

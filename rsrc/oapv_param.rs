@@ -453,16 +453,6 @@ static MAX_LUMA_SAMPLE_RATE: [u64; MAX_LEVEL_NUM] = [
     33973862400,
 ];
 
-// C conversion of a double to u64 as x86-64 compilers emit it
-fn c_f64_to_u64(v: f64) -> u64 {
-    const P63: f64 = 9223372036854775808.0;
-    if v < P63 {
-        c_f64_to_i64(v) as u64
-    } else {
-        (c_f64_to_i64(v - P63) as u64) ^ 0x8000_0000_0000_0000
-    }
-}
-
 fn enc_update_param_level_band(param: &mut oapve_param_t) -> c_int {
     let w = oapv_div_round_up(param.w, OAPV_MB_W).wrapping_mul(OAPV_MB_W);
     let h = oapv_div_round_up(param.h, OAPV_MB_H).wrapping_mul(OAPV_MB_H);
@@ -475,13 +465,14 @@ fn enc_update_param_level_band(param: &mut oapve_param_t) -> c_int {
     if !(param.band_idc == OAPVE_PARAM_BAND_IDC_AUTO || (param.band_idc >= 0 && param.band_idc < MAX_BAND_NUM as i32)) {
         return OAPV_ERR_INVALID_BAND;
     }
-    let fps = if param.fps_den > 0 { param.fps_num as f64 / param.fps_den as f64 } else { 0.0 };
-    let luma_sample_rate = c_f64_to_u64(w as f64 * h as f64 * fps);
+    // when fps is provided, find the lowest level allowing w * h * (fps_num / fps_den)
     let mut min_level_idx = 0usize;
-    for i in 0..MAX_LEVEL_NUM {
-        if luma_sample_rate <= MAX_LUMA_SAMPLE_RATE[i] {
-            min_level_idx = i;
-            break;
+    if param.fps_num > 0 && param.fps_den > 0 {
+        // u128: exact comparison without overflow or floating-point rounding
+        let rate = w as u128 * h as u128 * param.fps_num as u128;
+        match MAX_LUMA_SAMPLE_RATE.iter().position(|&max| rate <= max as u128 * param.fps_den as u128) {
+            Some(i) => min_level_idx = i,
+            None => return OAPV_ERR_INVALID_LEVEL,
         }
     }
 
@@ -502,11 +493,16 @@ fn enc_update_param_level_band(param: &mut oapve_param_t) -> c_int {
                 return OAPV_ERR_INVALID_LEVEL;
             }
         } else {
+            let mut found = false;
             for i in min_level_idx..MAX_LEVEL_NUM {
                 if param.bitrate <= MAX_CODED_DATA_RATE[i][param.band_idc as usize] {
                     min_level_idx = i;
+                    found = true;
                     break;
                 }
+            }
+            if !found {
+                return OAPV_ERR_INVALID_LEVEL;
             }
         }
     } else if param.band_idc == OAPVE_PARAM_BAND_IDC_AUTO {
