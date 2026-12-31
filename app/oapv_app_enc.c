@@ -1111,7 +1111,10 @@ int main(int argc, const char **argv)
     }
 
     if(strlen(args_var->fname_out) > 0) {
-        clear_data(args_var->fname_out);
+        if(clear_data(args_var->fname_out)) {
+            ret = -1;
+            goto ERR;
+        }
         is_out = 1;
     }
 
@@ -1127,7 +1130,10 @@ int main(int argc, const char **argv)
             logerr("ERR: unknown file name type for reconstructed video\n");
             ret = -1; goto ERR;
         }
-        clear_data(args_var->fname_rec);
+        if(clear_data(args_var->fname_rec)) {
+            ret = -1;
+            goto ERR;
+        }
         is_rec = 1;
     }
 

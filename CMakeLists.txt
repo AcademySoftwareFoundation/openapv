@@ -288,6 +288,14 @@ add_test(NAME Encoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc)
 # Test - Check if decoder starts
 add_test(NAME Decoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_dec)
 
+if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND EXISTS "/dev/full")
+    add_test(NAME output_write_error COMMAND ${CMAKE_COMMAND}
+        -DENC=$<TARGET_FILE:oapv_app_enc>
+        -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/test/sequence/pattern1_yuv422p10le_320x240_25fps.y4m
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/test/output_write_error.cmake)
+    set_tests_properties(output_write_error PROPERTIES TIMEOUT 20)
+endif()
+
 # Test - encode
 add_test(NAME encode COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc -i ${CMAKE_CURRENT_SOURCE_DIR}/test/sequence/pattern1_yuv422p10le_320x240_25fps.y4m -w 320 -h 240 -z 25 -o out.oapv)
 set_tests_properties(encode PROPERTIES

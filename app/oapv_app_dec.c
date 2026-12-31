@@ -1265,7 +1265,10 @@ int main(int argc, const char **argv)
             logerr("ERR: unknown file type name for decoded video\n");
             ret = -1; goto ERR;
         }
-        clear_data(args_var->fname_out); /* remove decoded file contents if exists */
+        if(clear_data(args_var->fname_out)) {
+            ret = -1;
+            goto ERR;
+        }
     }
 
     if(args_var->api_set == 0) {
