@@ -766,24 +766,30 @@ static void measure_psnr(oapv_imgb_t *org, oapv_imgb_t *rec, double psnr[4], int
         unsigned short *o, *r;
         int             i, j, k;
         int             factor = 1 << (bit_depth - 8);
+        int             planar2 = OAPV_CS_GET_FORMAT(org->cs) == OAPV_CF_PLANAR2;
+        int             shift = planar2 ? 16 - bit_depth : 0;
+        int             num_comp = planar2 ? 3 : org->np;
         factor *= factor;
-        for(i = 0; i < org->np; i++) {
-            o = (unsigned short *)org->a[i];
-            r = (unsigned short *)rec->a[i];
+        for(i = 0; i < num_comp; i++) {
+            /* PLANAR2 stores U and V in alternating words of the same plane. */
+            int chroma = planar2 && i > 0;
+            int plane = chroma ? 1 : i;
+            int step = chroma ? 2 : 1;
+            int first = chroma ? i - 1 : 0;
+            int width = (org->w[plane] + step - 1 - first) / step;
+
+            o = (unsigned short *)org->a[plane];
+            r = (unsigned short *)rec->a[plane];
             sum[i] = 0;
-            for(j = 0; j < org->h[i]; j++) {
-                for(k = 0; k < org->w[i]; k++) {
-                    if(OAPV_CS_GET_FORMAT(org->cs) == OAPV_CF_PLANAR2) {
-                        sum[i] += (((int)o[k] - (int)r[k]) >> 6) * (((int)o[k] - (int)r[k]) >> 6);
-                    }
-                    else {
-                        sum[i] += (double)(o[k] - r[k]) * (o[k] - r[k]);
-                    }
+            for(j = 0; j < org->h[plane]; j++) {
+                for(k = first; k < org->w[plane]; k += step) {
+                    int diff = (o[k] >> shift) - (r[k] >> shift);
+                    sum[i] += (double)diff * diff;
                 }
-                o = (unsigned short *)((unsigned char *)o + org->s[i]);
-                r = (unsigned short *)((unsigned char *)r + rec->s[i]);
+                o = (unsigned short *)((unsigned char *)o + org->s[plane]);
+                r = (unsigned short *)((unsigned char *)r + rec->s[plane]);
             }
-            mse[i] = sum[i] / (org->w[i] * org->h[i]);
+            mse[i] = sum[i] / (width * org->h[plane]);
             psnr[i] = (mse[i] == 0.0) ? 100. : fabs(10 * log10(((255.f * 255.f * factor) / mse[i])));
         }
     }
