@@ -489,6 +489,13 @@ static int imgb_read(FILE *fp, oapv_imgb_t *img, int width, int height, int is_y
     return 0;
 }
 
+/* Buffered output may report an error at fclose() after a full fwrite(). */
+static int close_output(FILE *fp)
+{
+    int failed = ferror(fp);
+    return fclose(fp) != 0 || failed ? -1 : 0;
+}
+
 static int imgb_write(char *fname, oapv_imgb_t *imgb)
 {
     unsigned char *p8;
@@ -529,13 +536,15 @@ static int imgb_write(char *fname, oapv_imgb_t *imgb)
         p8 = (unsigned char *)imgb->a[i] + (imgb->s[i] * imgb->y[i]) + (imgb->x[i] * bd);
 
         for(j = 0; j < imgb->h[i]; j++) {
-            fwrite(p8, imgb->w[i] * bd, 1, fp);
+            if(fwrite(p8, imgb->w[i] * bd, 1, fp) != 1) {
+                fclose(fp);
+                return -1;
+            }
             p8 += imgb->s[i];
         }
     }
 
-    fclose(fp);
-    return 0;
+    return close_output(fp);
 }
 
 // checks src/dst are compatible and both buffers hold the copy extent
@@ -789,7 +798,7 @@ static void measure_psnr(oapv_imgb_t *org, oapv_imgb_t *rec, double psnr[4], int
     }
 }
 
-static int write_data(char *fname, unsigned char *data, int size)
+static int write_data(char *fname, const void *data, size_t size)
 {
     FILE *fp;
 
@@ -798,9 +807,11 @@ static int write_data(char *fname, unsigned char *data, int size)
         logerr("ERR: cannot open the output file=%s\n", fname);
         return -1;
     }
-    fwrite(data, 1, size, fp);
-    fclose(fp);
-    return 0;
+    if(fwrite(data, 1, size, fp) != size) {
+        fclose(fp);
+        return -1;
+    }
+    return close_output(fp);
 }
 
 static int clear_data(char *fname)
@@ -811,7 +822,10 @@ static int clear_data(char *fname)
         logerr("ERR: cannot remove file (%s)\n", fname);
         return -1;
     }
-    fclose(fp);
+    if(close_output(fp)) {
+        logerr("ERR: cannot clear output file (%s)\n", fname);
+        return -1;
+    }
     return 0;
 }
 static unsigned char char_to_hex(char a)
