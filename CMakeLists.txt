@@ -492,3 +492,11 @@ set_tests_properties(decode_p210 PROPERTIES
     FAIL_REGULAR_EXPRESSION "Decoded frame count               = 0"
     PASS_REGULAR_EXPRESSION "Decoded frame count               = 3"
 )
+
+if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME encoder_seek COMMAND ${CMAKE_COMMAND}
+        "-DENCODER=$<TARGET_FILE:oapv_app_enc>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/test/encoder_seek.cmake"
+    )
+    set_tests_properties(encoder_seek PROPERTIES TIMEOUT 20)
+endif()

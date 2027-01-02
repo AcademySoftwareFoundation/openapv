@@ -1336,13 +1336,11 @@ int main(int argc, const char **argv)
             au_cnt++;
         }
         else if(state == STATE_SKIPPING) {
-            if(au_skip < args_var->seek) {
-                au_skip++;
-                continue;
-            }
-            else {
+            /* The current access unit has already been read. */
+            if(++au_skip == args_var->seek) {
                 state = STATE_ENCODING;
             }
+            continue;
         }
         else if(state == STATE_STOP) {
             break;
