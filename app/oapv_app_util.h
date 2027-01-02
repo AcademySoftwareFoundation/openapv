@@ -410,7 +410,14 @@ static int imgb_read(FILE *fp, oapv_imgb_t *img, int width, int height, int is_y
             logerr("ERR: Loss of framing in Y4M input data\n");
             return -1;
         }
-        if(t_buf[5] != '\n') {
+        /* Optional frame parameters end at the newline, before the first sample. */
+        int ch = t_buf[5];
+        if(ch == ' ') {
+            do {
+                ch = fgetc(fp);
+            } while(ch != '\n' && ch != EOF);
+        }
+        if(ch != '\n') {
             logerr("ERR: parsing Y4M frame header\n");
             return -1;
         }
