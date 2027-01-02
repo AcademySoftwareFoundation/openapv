@@ -245,7 +245,7 @@ static void y4m_update_param(args_parser_t *args, y4m_params_t *y4m)
     args->set_int(args, "input-depth", y4m->bit_depth);
 }
 
-static int write_y4m_header(char *fname, oapv_imgb_t *imgb)
+static int write_y4m_header(char *fname, oapv_imgb_t *imgb, int fps_num, int fps_den)
 {
     int  color_format = OAPV_CS_GET_FORMAT(imgb->cs);
     int  bit_depth = OAPV_CS_GET_BIT_DEPTH(imgb->cs);
@@ -293,9 +293,8 @@ static int write_y4m_header(char *fname, oapv_imgb_t *imgb)
         return -1;
     }
 
-    /*setting fps to 30 by default as there is no fps related parameter */
     buff_len = snprintf(buf, len, "YUV4MPEG2 W%d H%d F%d:%d Ip C%s\n",
-                        imgb->w[0], imgb->h[0], 30, 1, c_buf);
+                        imgb->w[0], imgb->h[0], fps_num, fps_den, c_buf);
 
     fp = fopen(fname, "ab");
     if(fp == NULL) {

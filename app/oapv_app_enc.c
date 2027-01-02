@@ -1318,7 +1318,7 @@ int main(int argc, const char **argv)
                 // store recon image
                 if(is_rec) {
                     if(frm_cnt[fidx] == 0 && is_rec_y4m) {
-                        if(write_y4m_header(args_var->fname_rec, imgb_o)) {
+                        if(write_y4m_header(args_var->fname_rec, imgb_o, param->fps_num, param->fps_den)) {
                             logerr("ERR: cannot write Y4M header\n");
                             ret = -1;
                             goto ERR;
