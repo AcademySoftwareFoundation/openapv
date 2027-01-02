@@ -282,6 +282,14 @@ if (${ENABLE_TESTS})
     enable_testing()
 endif()
 
+if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME y4m_frame_tags COMMAND ${CMAKE_COMMAND}
+        "-DENCODER=$<TARGET_FILE:oapv_app_enc>"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/test/y4m_frame_tags.cmake"
+    )
+    set_tests_properties(y4m_frame_tags PROPERTIES TIMEOUT 20)
+endif()
+
 # Test - Check if encoder starts
 add_test(NAME Encoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc)
 
