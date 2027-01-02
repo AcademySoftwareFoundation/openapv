@@ -282,12 +282,6 @@ if (${ENABLE_TESTS})
     enable_testing()
 endif()
 
-# Test - Check if encoder starts
-add_test(NAME Encoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc)
-
-# Test - Check if decoder starts
-add_test(NAME Decoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_dec)
-
 if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING)
     add_test(NAME y4m_frame_tags COMMAND ${CMAKE_COMMAND}
         "-DENCODER=$<TARGET_FILE:oapv_app_enc>"
@@ -295,6 +289,12 @@ if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING)
     )
     set_tests_properties(y4m_frame_tags PROPERTIES TIMEOUT 20)
 endif()
+
+# Test - Check if encoder starts
+add_test(NAME Encoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc)
+
+# Test - Check if decoder starts
+add_test(NAME Decoder_runs COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_dec)
 
 # Test - encode
 add_test(NAME encode COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_enc -i ${CMAKE_CURRENT_SOURCE_DIR}/test/sequence/pattern1_yuv422p10le_320x240_25fps.y4m -w 320 -h 240 -z 25 -o out.oapv)
