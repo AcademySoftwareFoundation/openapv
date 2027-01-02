@@ -297,6 +297,15 @@ set_tests_properties(encode PROPERTIES
     RUN_SERIAL TRUE
 )
 
+if(OAPV_BUILD_APPS AND NOT CMAKE_CROSSCOMPILING)
+    add_test(NAME recon_y4m_rate COMMAND ${CMAKE_COMMAND}
+        "-DENCODER=$<TARGET_FILE:oapv_app_enc>"
+        "-DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/test/sequence/pattern1_yuv422p10le_320x240_25fps.y4m"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/test/recon_y4m_rate.cmake"
+    )
+    set_tests_properties(recon_y4m_rate PROPERTIES TIMEOUT 20)
+endif()
+
 # Test - decode
 add_test(NAME decode COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bin/oapv_app_dec -i out.oapv)
 set_tests_properties(decode PROPERTIES

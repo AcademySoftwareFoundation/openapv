@@ -645,7 +645,7 @@ int dec_api_set_0(args_var_t *args_var, FILE *fp_bs, int is_y4m)
 
                 if(strlen(args_var->fname_out)) {
                     if(frm_cnt[i] == 0 && is_y4m) {
-                        if(write_y4m_header(args_var->fname_out, imgb_o)) {
+                        if(write_y4m_header(args_var->fname_out, imgb_o, 30, 1)) {
                             logerr("ERR: cannot write Y4M header\n");
                             ret = -1;
                             goto ERR;
@@ -1065,7 +1065,7 @@ int dec_api_set_1(args_var_t *args_var, FILE *fp_bs, int is_y4m)
 
                 if(strlen(args_var->fname_out)) {
                     if(primary_frm_cnt == 0 && is_y4m) {
-                        if(write_y4m_header(args_var->fname_out, imgb_out)) {
+                        if(write_y4m_header(args_var->fname_out, imgb_out, 30, 1)) {
                             logerr("ERR: cannot write Y4M header\n");
                             ret = -1;
                             goto ERR;
